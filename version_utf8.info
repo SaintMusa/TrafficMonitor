@@ -1,5 +1,5 @@
 ﻿<root>
-	<version>1.86.4</version>
+	<version>1.86.5</version>
 	<GitHub>
 		<link>https://github.com/SaintMusa/TrafficMonitor/releases/latest</link>
 		<link_x64>https://github.com/SaintMusa/TrafficMonitor/releases/latest</link_x64>
@@ -18,12 +18,7 @@
 	</Gitee>
 	<update_contents>
 		<contents_zh_cn></contents_zh_cn>
-		<contents_en>TrafficMonitor mod 1.86.4 (SaintMusa/TrafficMonitor fork).
-btop-style braille history graphs in the taskbar, coloured by height.
-Orange and red warning colours for CPU, memory, GPU, disk and VRAM.
-VRAM percentage, grouped taskbar layout.
-Crash fixes, accurate 64-bit network counters, lower idle CPU.
-The update check now follows this fork instead of the official build.</contents_en>
+		<contents_en>TrafficMonitor mod 1.86.5 (SaintMusa/TrafficMonitor fork).\nNew Appearance tab in Options: usage alerts, braille graphs and layout, no config.ini editing needed.\nColour palettes: Vivid, Dracula, Nord, Gruvbox and Mono, each with a dark and a light variant.\nDisk, GPU, VRAM and CPU frequency now recover when Windows makes them available late after boot.\nTidier General tab.\nRelease builds announce new versions with a tray notification, once per version.</contents_en>
 		<contents_zh_tw></contents_zh_tw>
 	</update_contents>
 </root>
