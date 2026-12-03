@@ -59,22 +59,64 @@ void CGeneralSettingsDlg::SetControlMouseWheelEnable(bool enable)
     m_select_cpu_combo.SetMouseWheelEnable(enable);
 }
 
+#ifdef WITHOUT_TEMPERATURE
+//Returns the bounding rectangle (in client coordinates) of the given controls.
+template<size_t N>
+CRect CGeneralSettingsDlg::GetControlsRect(const UINT(&ids)[N])
+{
+    CRect result;
+    for (UINT id : ids)
+    {
+        CWnd* pCtrl = GetDlgItem(id);
+        if (pCtrl == nullptr)
+            continue;
+        CRect rect;
+        pCtrl->GetWindowRect(rect);
+        ScreenToClient(rect);
+        if (result.IsRectNull())
+            result = rect;
+        else
+            result.UnionRect(result, rect);
+    }
+    return result;
+}
+
+//Cuts a horizontal band out of the dialog: visible controls below the band move up, and group boxes that span the band get shorter.
+//Hidden controls are skipped so the band can contain the controls that were just hidden.
+void CGeneralSettingsDlg::RemoveHorizontalBand(int top, int height)
+{
+    if (height <= 0)
+        return;
+    int bottom = top + height;
+    for (CWnd* pCtrl = GetWindow(GW_CHILD); pCtrl != nullptr; pCtrl = pCtrl->GetWindow(GW_HWNDNEXT))
+    {
+        if ((pCtrl->GetStyle() & WS_VISIBLE) == 0)
+            continue;
+        CRect rect;
+        pCtrl->GetWindowRect(rect);
+        ScreenToClient(rect);
+        TCHAR class_name[16]{};
+        ::GetClassName(pCtrl->GetSafeHwnd(), class_name, _countof(class_name));
+        bool is_group_box = (_tcsicmp(class_name, _T("Button")) == 0) && ((pCtrl->GetStyle() & BS_TYPEMASK) == BS_GROUPBOX);
+
+        if (is_group_box && rect.top < top && rect.bottom >= bottom)
+            pCtrl->SetWindowPos(nullptr, 0, 0, rect.Width(), rect.Height() - height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        else if (rect.top >= bottom)
+            pCtrl->SetWindowPos(nullptr, rect.left, rect.top - height, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+#endif
+
 void CGeneralSettingsDlg::OnSettingsApplied()
 {
     //当设置被应用时，重置xxxx_ori的值
     m_monitor_time_span_ori = m_data.monitor_time_span;
-    m_update_source_ori = m_data.update_source;
 }
 
 bool CGeneralSettingsDlg::InitializeControls()
 {
     RepositionTextBasedControls({
         { CtrlTextInfo::L4, IDC_CHECK_NOW_BUTTON, CtrlTextInfo::W16 }
-        });
-    RepositionTextBasedControls({
-        { CtrlTextInfo::L4, IDC_UPDATE_SORUCE_STATIC },
-        { CtrlTextInfo::L3, IDC_GITHUB_RADIO },
-        { CtrlTextInfo::L2, IDC_GITEE_RADIO }
         });
     RepositionTextBasedControls({
         { CtrlTextInfo::L4, IDC_RESET_AUTO_RUN_BUTTON, CtrlTextInfo::W16 }
@@ -233,8 +275,6 @@ BEGIN_MESSAGE_MAP(CGeneralSettingsDlg, CTabDlg)
     ON_BN_CLICKED(IDC_GPU_TEMP_TIP_CHECK, &CGeneralSettingsDlg::OnBnClickedGpuTempTipCheck)
     ON_BN_CLICKED(IDC_HDD_TEMP_TIP_CHECK, &CGeneralSettingsDlg::OnBnClickedHddTempTipCheck)
     ON_BN_CLICKED(IDC_MBD_TEMP_TIP_CHECK, &CGeneralSettingsDlg::OnBnClickedMbdTempTipCheck)
-    ON_BN_CLICKED(IDC_GITHUB_RADIO, &CGeneralSettingsDlg::OnBnClickedGithubRadio)
-    ON_BN_CLICKED(IDC_GITEE_RADIO, &CGeneralSettingsDlg::OnBnClickedGiteeRadio)
     ON_BN_CLICKED(IDC_RESTORE_DEFAULT_TIME_SPAN_BUTTON, &CGeneralSettingsDlg::OnBnClickedRestoreDefaultTimeSpanButton)
     ON_CBN_SELCHANGE(IDC_SELECT_HARD_DISK_COMBO, &CGeneralSettingsDlg::OnCbnSelchangeSelectHardDiskCombo)
     ON_BN_CLICKED(IDC_CPU_CHECK, &CGeneralSettingsDlg::OnBnClickedCpuCheck)
@@ -269,11 +309,6 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
         EnableDlgCtrl(IDC_SHOW_NOTIFY_ICON_CHECK, FALSE);
     }
     CheckDlgButton(IDC_SHOW_NOTIFY_ICON_CHECK, m_data.show_notify_icon);
-
-    if (m_data.update_source == 0)
-        CheckDlgButton(IDC_GITHUB_RADIO, TRUE);
-    else
-        CheckDlgButton(IDC_GITEE_RADIO, TRUE);
 
     //检查开始菜单的“启动”目录下有没有程序的快捷方式，如果有则设置开机自启动，然后删除快捷方式
     wstring start_up_path = CCommon::GetStartUpPath();
@@ -386,7 +421,6 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
     m_monitor_span_edit.SetValue(m_data.monitor_time_span);
 
     m_monitor_time_span_ori = m_data.monitor_time_span;
-    m_update_source_ori = m_data.update_source;
 
     if (CTrafficMonitorDlg::Instance()->IsGetDiskUsageByPdh())
     {
@@ -425,29 +459,52 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
     }
 #endif
 
-    //不含温度监控的版本，禁用温度相关的控件
 #ifdef WITHOUT_TEMPERATURE
-    EnableDlgCtrl(IDC_CPU_TEMP_TIP_CHECK, false);
-    EnableDlgCtrl(IDC_CPU_TEMP_TIP_EDIT, false);
-    EnableDlgCtrl(IDC_GPU_TEMP_TIP_CHECK, false);
-    EnableDlgCtrl(IDC_GPU_TEMP_TIP_EDIT, false);
-    EnableDlgCtrl(IDC_HDD_TEMP_TIP_CHECK, false);
-    EnableDlgCtrl(IDC_HDD_TIP_EDIT, false);
-    EnableDlgCtrl(IDC_MBD_TEMP_TIP_CHECK, false);
-    EnableDlgCtrl(IDC_MBD_TEMP_TIP_EDIT, false);
-    EnableDlgCtrl(IDC_CPU_CHECK, false);
-    EnableDlgCtrl(IDC_GPU_CHECK, false);
-    EnableDlgCtrl(IDC_HDD_CHECK, false);
-    EnableDlgCtrl(IDC_MBD_CHECK, false);
-    //EnableDlgCtrl(IDC_SELECT_HARD_DISK_COMBO, false);
-    EnableDlgCtrl(IDC_SELECT_CPU_COMBO, false);
-    EnableDlgCtrl(IDC_CPU_TEMP_STATIC, false);
-    EnableDlgCtrl(IDC_GPU_TEMP_STATIC, false);
-    EnableDlgCtrl(IDC_HDD_STATIC, false);
-    EnableDlgCtrl(IDC_MBD_TEMP_STATIC, false);
-    //EnableDlgCtrl(IDC_SELECT_HDD_STATIC, false);
-    EnableDlgCtrl(IDC_SELECT_CPU_STATIC, false);
-    EnableDlgCtrl(IDC_HARDWARE_MONITOR_STATIC, false);
+    //The lite build has no temperature sensors: hide the temperature controls and close the gaps they leave.
+    //This runs after InitializeControls, so the control positions are final.
+    {
+        const UINT temp_row_ids[] = {
+            IDC_CPU_TEMP_TIP_CHECK, IDC_CPU_TEMP_TIP_EDIT, IDC_CPU_TEMP_STATIC,
+            IDC_GPU_TEMP_TIP_CHECK, IDC_GPU_TEMP_TIP_EDIT, IDC_GPU_TEMP_STATIC,
+            IDC_HDD_TEMP_TIP_CHECK, IDC_HDD_TIP_EDIT, IDC_HDD_STATIC,
+            IDC_MBD_TEMP_TIP_CHECK, IDC_MBD_TEMP_TIP_EDIT, IDC_MBD_TEMP_STATIC };
+        const UINT hardware_check_ids[] = { IDC_CPU_CHECK, IDC_GPU_CHECK, IDC_HDD_CHECK, IDC_MBD_CHECK };
+        const UINT select_cpu_ids[] = { IDC_SELECT_CPU_STATIC, IDC_SELECT_CPU_COMBO };
+        const UINT select_hdd_ids[] = { IDC_SELECT_HDD_STATIC, IDC_SELECT_HARD_DISK_COMBO };
+
+        //Measure the bands before hiding anything. Each band is the vertical span that disappears with its hidden controls.
+        //The hardware check row is followed by another row, so its band runs to that row's top to keep the row spacing.
+        //The CPU select row is the last row, so its band starts at the bottom of the row above to keep the group's bottom padding.
+        CRect temp_rows = GetControlsRect(temp_row_ids);
+        CRect hardware_checks = GetControlsRect(hardware_check_ids);
+        CRect select_cpu = GetControlsRect(select_cpu_ids);
+        CRect select_hdd = GetControlsRect(select_hdd_ids);
+        int temp_band_top = temp_rows.top, temp_band_height = temp_rows.Height();
+        int check_band_top = hardware_checks.top, check_band_height = select_hdd.top - hardware_checks.top;
+        int cpu_band_top = select_hdd.bottom, cpu_band_height = select_cpu.bottom - select_hdd.bottom;
+
+        for (UINT id : temp_row_ids)
+            ShowDlgCtrl(id, false);
+        for (UINT id : hardware_check_ids)
+            ShowDlgCtrl(id, false);
+        for (UINT id : select_cpu_ids)
+            ShowDlgCtrl(id, false);
+
+        //Bottom-most band first, so the coordinates measured above stay valid for the bands above it.
+        RemoveHorizontalBand(cpu_band_top, cpu_band_height);
+        RemoveHorizontalBand(check_band_top, check_band_height);
+        RemoveHorizontalBand(temp_band_top, temp_band_height);
+
+        //The Options dialog reads each tab's height right after creating it to set up scrolling.
+        //MFC's dynamic layout (AFX_DIALOG_LAYOUT) recorded every control's position when the dialog loaded and recomputes
+        //them from those on each resize, which would put the stretched group boxes back where they were. Reload it first
+        //so it records the new positions; no control has a vertical rule, so this resize and later ones keep them.
+        ReLoadLayoutResource();
+        CRect tab_rect;
+        GetWindowRect(tab_rect);
+        SetWindowPos(nullptr, 0, 0, tab_rect.Width(), tab_rect.Height() - (cpu_band_height + check_band_height + temp_band_height),
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
 #endif
 
     m_plugin_manager_btn.SetIcon(theApp.GetMenuIcon(IDI_PLUGINS));
@@ -684,27 +741,9 @@ void CGeneralSettingsDlg::OnBnClickedMbdTempTipCheck()
 }
 
 
-void CGeneralSettingsDlg::OnBnClickedGithubRadio()
-{
-    // TODO: 在此添加控件通知处理程序代码
-    m_data.update_source = 0;
-    theApp.m_general_data.update_source = 0;        //点击“更新源”的单选按钮时，同时更改theApp中的设置，以确保点击“立即检查”按钮时使用选择的更新源更新
-}
-
-
-void CGeneralSettingsDlg::OnBnClickedGiteeRadio()
-{
-    // TODO: 在此添加控件通知处理程序代码
-    m_data.update_source = 1;
-    theApp.m_general_data.update_source = 1;
-}
-
-
+//Kept public because COptionsDlg::OnCancel calls it on this tab.
 void CGeneralSettingsDlg::OnCancel()
 {
-    // TODO: 在此添加专用代码和/或调用基类
-    theApp.m_general_data.update_source = m_update_source_ori;      //点击“取消”时恢复开始的“更新源”选项
-
     CTabDlg::OnCancel();
 }
 

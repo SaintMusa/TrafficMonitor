@@ -33,9 +33,14 @@ protected:
     bool m_auto_run_modified{ false };      //如果更改了开机自动运行的设置，则会置为true
     bool m_show_all_interface_modified{ false };
     int m_monitor_time_span_ori{};
-    int m_update_source_ori{};
     //bool m_taskbar_item_modified{ false };
     wstring m_auto_run_path;
+
+#ifdef WITHOUT_TEMPERATURE
+    template<size_t N>
+    CRect GetControlsRect(const UINT(&ids)[N]);
+    void RemoveHorizontalBand(int top, int height);
+#endif
 
     //控件变量
     CSpinEdit m_traffic_tip_edit;
@@ -89,8 +94,6 @@ public:
     afx_msg void OnBnClickedGpuTempTipCheck();
     afx_msg void OnBnClickedHddTempTipCheck();
     afx_msg void OnBnClickedMbdTempTipCheck();
-    afx_msg void OnBnClickedGithubRadio();
-    afx_msg void OnBnClickedGiteeRadio();
     virtual void OnCancel();
     afx_msg void OnBnClickedRestoreDefaultTimeSpanButton();
     afx_msg void OnCbnSelchangeSelectHardDiskCombo();

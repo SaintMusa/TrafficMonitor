@@ -30,7 +30,10 @@ private:
     void LoadConfig();
     void SaveConfig() const;
     void IterateControls(CWnd* pParent, std::function<void(CWnd*)> func);
+
+protected:
     // 重新应用布局管理器参数，这会使控件的基础大小/位置以当前为准
+    // Protected so a dialog that moves controls after InitializeControls (e.g. the General tab in the lite build) can re-base them.
     void ReLoadLayoutResource();
 
 private:
