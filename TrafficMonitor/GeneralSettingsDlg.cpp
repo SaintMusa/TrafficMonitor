@@ -303,6 +303,10 @@ BOOL CGeneralSettingsDlg::OnInitDialog()
     // TODO:  在此添加额外的初始化
 
     ((CButton*)GetDlgItem(IDC_CHECK_UPDATE_CHECK))->SetCheck(m_data.check_update_when_start);
+#ifndef MOD_RELEASE_BUILD
+    //Self-built copies never check automatically, so the option would promise something false
+    EnableDlgCtrl(IDC_CHECK_UPDATE_CHECK, FALSE);
+#endif
     if (theApp.IsForceShowNotifyIcon())
     {
         m_data.show_notify_icon = true;

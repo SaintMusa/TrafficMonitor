@@ -75,7 +75,9 @@ using std::ofstream;
 #define WM_SETTINGS_APPLIED (WM_USER+1009)          //在选项设置中点击了“应用”按钮
 #define WM_REINIT_CONNECTION (WM_USER+1010)         //监控线程请求在UI线程中重新初始化网络连接，wParam为ReinitReason
 
-#define WM_NEXT_USER_MSG (WM_USER+1011)
+#define WM_UPDATE_AVAILABLE (WM_USER+1011)          //Worker thread found a new version; wParam is a heap CTrafficMonitorApp::UpdateNotice* the receiver deletes
+
+#define WM_NEXT_USER_MSG (WM_USER+1012)
 
 //#define CONFIG_PATH _T(".\\config.ini")
 //#define CONFIG_PATHA ".\\config.ini"

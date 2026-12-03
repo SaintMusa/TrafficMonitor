@@ -14,6 +14,8 @@
 #include "SimpleXML.h"
 #include "TaskbarDefaultStyle.h"
 #include <map>
+#include <atomic>
+#include <memory>
 #include "OpenHardwareMonitor/OpenHardwareMonitorApi.h"
 #include "PluginManager.h"
 #include "Nullable.hpp"
@@ -127,7 +129,20 @@ public:
     void SetDPI(int dpi) { m_dpi = dpi; }
 
     void CheckUpdate(bool message);     //检查更新，如果message为true，则在检查时弹出提示信息
-    void CheckUpdateInThread(bool message); //在后台线程中检查更新
+    //在后台线程中检查更新。check_plugins为false时只检查程序本身（每24小时的自动检查用，插件检查保持只在启动时进行）
+    void CheckUpdateInThread(bool message, bool check_plugins = true);
+
+    //Result of an automatic update check that the UI thread announces (WM_UPDATE_AVAILABLE)
+    struct UpdateNotice
+    {
+        std::wstring version;
+        std::wstring link;
+        CString message_box_text;   //Text for the Yes/No fallback box when the tray icon is hidden
+    };
+    //Only the UI thread reads/writes these two, except that the worker reads the window handle.
+    std::atomic<HWND> m_update_notice_wnd{};            //Window that receives WM_UPDATE_AVAILABLE; set by the main dialog
+    wstring m_update_notified_version;                  //Last version the user was told about (general/update_notified_version)
+    ULONGLONG m_last_auto_update_check{ GetTickCount64() };     //Monotonic tick of the last automatic check (start-up counts)
     //启动时检查更新线程函数
     static UINT CheckUpdateThreadFunc(LPVOID lpParam);
     static UINT InitOpenHardwareMonitorLibThreadFunc(LPVOID lpParam);

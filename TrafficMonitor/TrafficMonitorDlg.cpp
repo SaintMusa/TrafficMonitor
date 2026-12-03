@@ -126,6 +126,7 @@ BEGIN_MESSAGE_MAP(CTrafficMonitorDlg, CDialog)
     ON_MESSAGE(WM_TASKBAR_WND_CLOSED, &CTrafficMonitorDlg::OnTaskbarWndClosed)
     ON_MESSAGE(WM_MONITOR_INFO_UPDATED, &CTrafficMonitorDlg::OnMonitorInfoUpdated)
     ON_MESSAGE(WM_REINIT_CONNECTION, &CTrafficMonitorDlg::OnReinitConnection)
+    ON_MESSAGE(WM_UPDATE_AVAILABLE, &CTrafficMonitorDlg::OnUpdateAvailable)
     ON_MESSAGE(WM_DISPLAYCHANGE, &CTrafficMonitorDlg::OnDisplaychange)
     ON_WM_EXITSIZEMOVE()
     ON_COMMAND(ID_PLUGIN_MANAGE, &CTrafficMonitorDlg::OnPluginManage)
@@ -722,6 +723,8 @@ void CTrafficMonitorDlg::DeleteNotifyIcon()
 
 void CTrafficMonitorDlg::ShowNotifyTip(const wchar_t* title, const wchar_t* message)
 {
+    //A click on this balloon must not open a link meant for an earlier update balloon
+    m_pending_update_link.clear();
     //要显示通知区提示，必须先将通知区图标显示出来
     if (!theApp.m_general_data.show_notify_icon)
     {
@@ -1242,6 +1245,7 @@ BOOL CTrafficMonitorDlg::OnInitDialog()
 
     //设置1000毫秒触发的定时器
     SetTimer(MAIN_TIMER, 1000, NULL);
+    theApp.m_update_notice_wnd = m_hWnd;
 
     SetTimer(MONITOR_TIMER, theApp.m_general_data.monitor_time_span, NULL);
     AfxBeginThread(MonitorThreadCallback, (LPVOID)this);
@@ -1760,6 +1764,17 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
     if (nIDEvent == MAIN_TIMER)
     {
         m_timer_cnt++;
+#ifdef MOD_RELEASE_BUILD
+        //Re-check once a day for apps that stay running for weeks. GetTickCount64 is monotonic,
+        //so clock changes do not matter; the comparison is the only cost per tick.
+        constexpr ULONGLONG auto_update_interval = 24ULL * 60 * 60 * 1000;
+        if (theApp.m_general_data.check_update_when_start && !theApp.IsCheckingForUpdate()
+            && GetTickCount64() - theApp.m_last_auto_update_check >= auto_update_interval)
+        {
+            theApp.m_last_auto_update_check = GetTickCount64();
+            theApp.CheckUpdateInThread(false, false);
+        }
+#endif
         if (m_first_start)      //这个if语句在程序启动后1秒执行
         {
             //将设置窗口置顶的处理放在这里是用于解决
@@ -2533,8 +2548,43 @@ void CTrafficMonitorDlg::OnMove(int x, int y)
 
 
 
+afx_msg LRESULT CTrafficMonitorDlg::OnUpdateAvailable(WPARAM wParam, LPARAM lParam)
+{
+    std::unique_ptr<CTrafficMonitorApp::UpdateNotice> notice(reinterpret_cast<CTrafficMonitorApp::UpdateNotice*>(wParam));
+    if (notice == nullptr || notice->version == theApp.m_update_notified_version)
+        return 0;
+
+    if (theApp.m_general_data.show_notify_icon)
+    {
+        CString tip;
+        tip.Format(CCommon::LoadText(IDS_UPDATE_NOTIFY_TIP), notice->version.c_str());
+        ShowNotifyTip(APP_NAME, tip);
+        m_pending_update_link = notice->link;   //after ShowNotifyTip, which clears it
+    }
+    else
+    {
+        //No icon to hang a balloon on: ask the way the old start-up check did
+        if (AfxMessageBox(notice->message_box_text, MB_YESNO | MB_ICONQUESTION) == IDYES)
+            ShellExecute(NULL, _T("open"), notice->link.c_str(), NULL, NULL, SW_SHOW);
+    }
+
+    theApp.m_update_notified_version = notice->version;
+    theApp.SaveConfig();
+    return 0;
+}
+
 afx_msg LRESULT CTrafficMonitorDlg::OnNotifyIcon(WPARAM wParam, LPARAM lParam)
 {
+    if (lParam == NIN_BALLOONUSERCLICK && !m_pending_update_link.empty())
+    {
+        ShellExecute(NULL, _T("open"), m_pending_update_link.c_str(), NULL, NULL, SW_SHOW);
+        m_pending_update_link.clear();
+    }
+    else if (lParam == NIN_BALLOONUSERCLICK || lParam == NIN_BALLOONTIMEOUT)
+    {
+        m_pending_update_link.clear();
+    }
+
     bool dialog_exist{ false };
     HWND handle{};
     if (lParam == WM_LBUTTONDOWN || lParam == WM_RBUTTONUP || lParam == WM_LBUTTONDBLCLK)

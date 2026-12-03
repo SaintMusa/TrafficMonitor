@@ -763,6 +763,12 @@
       </Message>
     </PreLinkEvent>
   </ItemDefinitionGroup>
+  <!-- Pass /p:ModRelease=true to build the release variant that checks for updates by itself -->
+  <ItemDefinitionGroup Condition="'$(ModRelease)'=='true'">
+    <ClCompile>
+      <PreprocessorDefinitions>MOD_RELEASE_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <Text Include="compile_time.txt" />
     <Text Include="ReadMe.txt" />

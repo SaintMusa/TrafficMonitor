@@ -68,6 +68,7 @@ void CTrafficMonitorApp::LoadConfig()
 
     //常规设置
     m_general_data.check_update_when_start = ini.GetBool(_T("general"), _T("check_update_when_start"), true);
+    m_update_notified_version = ini.GetString(_T("general"), _T("update_notified_version"), L"");
     //m_general_data.allow_skin_cover_font = ini.GetBool(_T("general"), _T("allow_skin_cover_font"), true);
     //m_general_data.allow_skin_cover_text = ini.GetBool(_T("general"), _T("allow_skin_cover_text"), true);
     m_general_data.show_all_interface = ini.GetBool(L"general", L"show_all_interface", false);
@@ -306,6 +307,7 @@ void CTrafficMonitorApp::SaveConfig()
 
     //常规设置
     ini.WriteBool(_T("general"), _T("check_update_when_start"), m_general_data.check_update_when_start);
+    ini.WriteString(_T("general"), _T("update_notified_version"), m_update_notified_version);
     //ini.WriteBool(_T("general"), _T("allow_skin_cover_font"), m_general_data.allow_skin_cover_font);
     //ini.WriteBool(_T("general"), _T("allow_skin_cover_text"), m_general_data.allow_skin_cover_text);
     ini.WriteString(_T("general"), _T("language"), m_general_data.language.toConfigString());
@@ -552,6 +554,11 @@ void CTrafficMonitorApp::DPIFromWindow(CWnd* pWnd)
 
 void CTrafficMonitorApp::CheckUpdate(bool message)
 {
+#ifndef MOD_RELEASE_BUILD
+    //Self-built copies never check on their own; only the manual "Check now" works.
+    if (!message)
+        return;
+#endif
     if (m_checking_update)      //如果还在检查更新，则直接返回
         return;
     CFlagLocker update_locker(m_checking_update);
@@ -610,6 +617,27 @@ void CTrafficMonitorApp::CheckUpdate(bool message)
         else
             info.Format(CCommon::LoadText(IDS_UPDATE_AVLIABLE2), version.c_str(), contents_lan.c_str());
 
+        if (!message)
+        {
+            //Automatic check: hand the result to the UI thread, which owns the tray icon and
+            //decides between a balloon and the message box. Starting up, the main window may
+            //not exist yet because this check outruns the dialog, so wait for it briefly.
+            HWND wnd{};
+            for (int i = 0; i < 30; i++)
+            {
+                wnd = m_update_notice_wnd;
+                if (wnd != nullptr)
+                    break;
+                Sleep(1000);
+            }
+            if (wnd == nullptr || !::IsWindow(wnd))
+                return;     //Not recorded as notified, so the next check tries again
+            auto* notice = new UpdateNotice{ version, link, info };
+            if (!::PostMessage(wnd, WM_UPDATE_AVAILABLE, reinterpret_cast<WPARAM>(notice), 0))
+                delete notice;
+            return;
+        }
+
         if (AfxMessageBox(info, MB_YESNO | MB_ICONQUESTION) == IDYES)
         {
             ShellExecute(NULL, _T("open"), link.c_str(), NULL, NULL, SW_SHOW);      //转到下载链接
@@ -622,19 +650,22 @@ void CTrafficMonitorApp::CheckUpdate(bool message)
     }
 }
 
-void CTrafficMonitorApp::CheckUpdateInThread(bool message)
+void CTrafficMonitorApp::CheckUpdateInThread(bool message, bool check_plugins)
 {
-    AfxBeginThread(CheckUpdateThreadFunc, (LPVOID)message);
+    //AfxBeginThread takes one pointer, so both flags travel as bits of it
+    UINT_PTR flags = (message ? 1 : 0) | (check_plugins ? 2 : 0);
+    AfxBeginThread(CheckUpdateThreadFunc, reinterpret_cast<LPVOID>(flags));
 }
 
 UINT CTrafficMonitorApp::CheckUpdateThreadFunc(LPVOID lpParam)
 {
     CCommon::SetThreadLanguage(theApp.m_general_data.language.language_id);     //设置线程语言
+    const UINT_PTR flags = reinterpret_cast<UINT_PTR>(lpParam);
 #ifndef _DEBUG      //DEBUG下不在启动时检查更新
-    theApp.CheckUpdate(lpParam);        //检查更新
+    theApp.CheckUpdate((flags & 1) != 0);       //检查更新
 #endif
     //检测插件更新
-    if (!theApp.m_plugins.GetPlugins().empty())
+    if ((flags & 2) != 0 && !theApp.m_plugins.GetPlugins().empty())
     {
         theApp.m_plugin_update.CheckForUpdate();
     }
@@ -1087,6 +1118,7 @@ BOOL CTrafficMonitorApp::InitInstance()
     //启动时检查更新
     if (m_general_data.check_update_when_start)
     {
+        m_last_auto_update_check = GetTickCount64();
         CheckUpdateInThread(false);
     }
 
