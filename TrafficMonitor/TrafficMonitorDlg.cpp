@@ -1577,27 +1577,9 @@ void CTrafficMonitorDlg::DoMonitorAcquisition()
     }
     else if (lite_version /*|| is_arm64ec*/ || !theApp.m_general_data.IsHardwareEnable(HI_HDD))
     {
-        int disk_index = m_disk_usage_helper.FindDiskIndex(theApp.m_general_data.hard_disk_name);
-        //没有找到要监控的硬盘时默认使用总体利用率
-        if (disk_index < 0)
-        {
-            disk_index = m_disk_usage_helper.FindDiskIndex(L"_Total");
-            if (disk_index >= 0)
-            {
-                theApp.m_general_data.hard_disk_name = L"_Total";
-            }
-            //仍然没有找到使用第1块硬盘
-            else
-            {
-                const auto& disk_names = m_disk_usage_helper.GetDiskNames();
-                if (!disk_names.empty())
-                {
-                    disk_index = 0;
-                    theApp.m_general_data.hard_disk_name = disk_names.front();
-                }
-            }
-        }
-        if (m_disk_usage_helper.GetDiskUsage(disk_index, theApp.m_hdd_usage))
+        //The helper falls back to "_Total" when the chosen disk is missing. The setting is
+        //left alone, so a disk that comes back (e.g. a USB drive) is picked up again.
+        if (m_disk_usage_helper.GetDiskUsage(theApp.m_general_data.hard_disk_name, theApp.m_hdd_usage))
             m_get_disk_usage_by_pdh = true;
         else
             theApp.m_hdd_usage = -1;
