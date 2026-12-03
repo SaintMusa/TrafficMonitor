@@ -29,6 +29,7 @@ CPdhCpuFreq::CPdhCpuFreq()
     {
         max_cpu_freq = max(max_cpu_freq, ppInfo[i].MaxMhz / 1000.f);
     }
+    Initialize();
 }
 
 bool CPdhCpuFreq::GetCpuFreq(float& freq)

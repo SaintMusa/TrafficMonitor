@@ -9,14 +9,13 @@
 CPdhGPUMemory::CPdhGPUMemory()
 : CPdhQuery(_T("\\GPU Adapter Memory(*)\\Dedicated Usage"))
 {
-    if (isInitialized)
-    {
-        //在同一个查询中添加共享显存计数器
-        if (PdhAddEnglishCounter(query, _T("\\GPU Adapter Memory(*)\\Shared Usage"), NULL, &m_shared_counter) == ERROR_SUCCESS)
-            PdhCollectQueryData(query);
-        else
-            isInitialized = false;
-    }
+    Initialize();
+}
+
+bool CPdhGPUMemory::AddExtraCounters()
+{
+    //在同一个查询中添加共享显存计数器
+    return PdhAddEnglishCounter(query, _T("\\GPU Adapter Memory(*)\\Shared Usage"), NULL, &m_shared_counter) == ERROR_SUCCESS;
 }
 
 CPdhGPUMemory::~CPdhGPUMemory()
@@ -35,7 +34,7 @@ CPdhGPUMemory::AdapterMemory* CPdhGPUMemory::FindAdapter(const AdapterKey& key)
 
 bool CPdhGPUMemory::GetGpuMemoryUsed(__int64& used, __int64& total)
 {
-    if (!isInitialized)
+    if (!EnsureInitialized())
         return false;
 
     PdhCollectQueryData(query);

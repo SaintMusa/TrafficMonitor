@@ -20,7 +20,7 @@ public:
     std::vector<CString> GetDiskNames() const;
 
     // 检查磁盘监控是否可用
-    bool IsAvailable() const { return m_isAvailable; }
+    bool IsAvailable() const { return isInitialized; }
 
 private:
     void UpdateDiskNames(const std::vector<CounterValueItem>& values);
@@ -29,7 +29,6 @@ private:
     int CalculateUtilization(double idleTime) const;
 
 private:
-    bool m_isAvailable{ false };
     mutable std::mutex m_diskNamesMutex;
     std::vector<CString> m_diskNames;  // 磁盘名称列表，按PDH返回顺序
 };

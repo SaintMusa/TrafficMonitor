@@ -22,6 +22,9 @@ public:
     // 返回值: true=成功, false=失败
     bool GetGpuMemoryUsed(/*out*/ __int64& used, /*out*/ __int64& total);
 
+protected:
+    bool AddExtraCounters() override;
+
 private:
     static const unsigned long long DEDICATED_THRESHOLD = 64ull * 1024 * 1024;  //独立显存占用达到该值才认为适配器有独立显存
     static const unsigned long long SWITCH_MARGIN = 128ull * 1024 * 1024;       //切换适配器时，新适配器的占用量至少要比当前适配器的2倍再多出该值

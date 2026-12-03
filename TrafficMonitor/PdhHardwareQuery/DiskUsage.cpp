@@ -6,8 +6,7 @@
 CPdhDiskUsage::CPdhDiskUsage()
     : CPdhQuery(_T("\\PhysicalDisk(*)\\% Idle Time"))
 {
-    m_isAvailable = Initialize();
-    if (m_isAvailable)
+    if (Initialize())
     {
         // 预热：触发PDH内部初始化（首次QueryValues会填充实例列表）
         std::vector<CounterValueItem> values;
@@ -53,13 +52,7 @@ int CPdhDiskUsage::CalculateUtilization(double idleTime) const
 bool CPdhDiskUsage::GetDiskUsage(const std::wstring& diskName, int& usage)
 {
     usage = 0;
-    // Adding the counter can fail during boot, before Windows has registered the disk
-    // counters, so keep retrying instead of giving up for the whole session.
-    if (!m_isAvailable)
-        m_isAvailable = Initialize();
-    if (!m_isAvailable)
-        return false;
-
+    // QueryValues retries adding the counter if that failed during boot (see CPdhQuery::EnsureInitialized)
     std::vector<CounterValueItem> values;
     if (!QueryValues(values) || values.empty())
         return false;

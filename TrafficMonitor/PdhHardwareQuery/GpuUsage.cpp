@@ -8,6 +8,7 @@
 CPdhGPUUsage::CPdhGPUUsage()
 : CPdhQuery(_T("\\GPU Engine(*)\\Utilization Percentage"))
 {
+    Initialize();
 }
 
 CPdhGPUUsage::~CPdhGPUUsage()
@@ -16,7 +17,7 @@ CPdhGPUUsage::~CPdhGPUUsage()
 
 bool CPdhGPUUsage::GetGpuUsage(int& usage)
 {
-    if (!isInitialized)
+    if (!EnsureInitialized())
         return false;
 
     PdhCollectQueryData(query);

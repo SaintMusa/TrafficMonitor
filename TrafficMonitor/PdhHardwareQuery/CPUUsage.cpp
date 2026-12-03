@@ -11,6 +11,7 @@
 CPdhCPUUsage::CPdhCPUUsage()
     : CPdhQuery(theApp.m_win_version.GetMajorVersion() >= 10 ? _T("\\Processor Information(_Total)\\% Processor Utility") : _T("\\Processor Information(_Total)\\% Processor Time"))
 {
+    Initialize();
 }
 
 bool CPdhCPUUsage::GetCPUUsage(int& cpu_usage)
