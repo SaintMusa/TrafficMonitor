@@ -391,6 +391,9 @@
     <ClInclude Include="TaskbarDefaultStyle.h">
       <Filter>源文件和头文件\公共的类\TaskbarDefaultStyle</Filter>
     </ClInclude>
+    <ClInclude Include="TaskbarPalette.h">
+      <Filter>源文件和头文件\公共的类\TaskbarDefaultStyle</Filter>
+    </ClInclude>
     <ClInclude Include="CAutoAdaptSettingsDlg.h">
       <Filter>源文件和头文件\对话框类\选项设置对话框\AutoAdaptSettingsDlg</Filter>
     </ClInclude>
@@ -697,6 +700,9 @@
       <Filter>源文件和头文件\对话框类\BaseDialog</Filter>
     </ClCompile>
     <ClCompile Include="TaskbarDefaultStyle.cpp">
+      <Filter>源文件和头文件\公共的类\TaskbarDefaultStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="TaskbarPalette.cpp">
       <Filter>源文件和头文件\公共的类\TaskbarDefaultStyle</Filter>
     </ClCompile>
     <ClCompile Include="CAutoAdaptSettingsDlg.cpp">

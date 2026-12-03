@@ -65,6 +65,7 @@ void CAppearanceSettingsDlg::SetControlMouseWheelEnable(bool enable)
     m_warning_edit.SetMouseWheelEnable(enable);
     m_critical_edit.SetMouseWheelEnable(enable);
     m_braille_length_edit.SetMouseWheelEnable(enable);
+    m_palette_combo.SetMouseWheelEnable(enable);
 }
 
 bool CAppearanceSettingsDlg::InitializeControls()
@@ -91,6 +92,7 @@ void CAppearanceSettingsDlg::DoDataExchange(CDataExchange* pDX)
     DDX_Control(pDX, IDC_USAGE_WARNING_EDIT, m_warning_edit);
     DDX_Control(pDX, IDC_USAGE_CRITICAL_EDIT, m_critical_edit);
     DDX_Control(pDX, IDC_BRAILLE_GRAPH_LENGTH_EDIT, m_braille_length_edit);
+    DDX_Control(pDX, IDC_COLOR_PALETTE_COMBO, m_palette_combo);
 }
 
 
@@ -104,6 +106,7 @@ BEGIN_MESSAGE_MAP(CAppearanceSettingsDlg, CTabDlg)
     ON_EN_CHANGE(IDC_BRAILLE_GRAPH_LENGTH_EDIT, &CAppearanceSettingsDlg::OnEnChangeBrailleGraphLengthEdit)
     ON_BN_CLICKED(IDC_BRAILLE_GRAPH_NETWORK_CHECK, &CAppearanceSettingsDlg::OnBnClickedBrailleGraphNetworkCheck)
     ON_BN_CLICKED(IDC_GROUP_RELATED_ITEMS_CHECK, &CAppearanceSettingsDlg::OnBnClickedGroupRelatedItemsCheck)
+    ON_CBN_SELCHANGE(IDC_COLOR_PALETTE_COMBO, &CAppearanceSettingsDlg::OnCbnSelchangeColorPaletteCombo)
 END_MESSAGE_MAP()
 
 
@@ -114,6 +117,15 @@ BOOL CAppearanceSettingsDlg::OnInitDialog()
     CTabDlg::OnInitDialog();
 
     m_updating_controls = true;
+
+    // The list index equals the TaskbarPaletteId value.
+    m_palette_combo.ResetContent();
+    for (int i = 0; i < static_cast<int>(TaskbarPaletteId::Count); i++)
+    {
+        const wchar_t* name = TaskbarPalette::DisplayName(static_cast<TaskbarPaletteId>(i));
+        m_palette_combo.AddString(name != nullptr ? name : theApp.m_str_table.LoadText(L"TXT_COLOR_PALETTE_CUSTOM").c_str());
+    }
+    m_palette_combo.SetCurSel(static_cast<int>(m_data.color_palette));
 
     CheckDlgButton(IDC_USAGE_ALERT_COLORS_CHECK, m_data.usage_alert_colors);
     m_warning_edit.SetRange(1, 100);
@@ -189,6 +201,14 @@ void CAppearanceSettingsDlg::OnEnChangeBrailleGraphLengthEdit()
 void CAppearanceSettingsDlg::OnBnClickedBrailleGraphNetworkCheck()
 {
     m_data.braille_graph_network = (IsDlgButtonChecked(IDC_BRAILLE_GRAPH_NETWORK_CHECK) != 0);
+}
+
+
+void CAppearanceSettingsDlg::OnCbnSelchangeColorPaletteCombo()
+{
+    int selection = m_palette_combo.GetCurSel();
+    if (selection >= 0 && selection < static_cast<int>(TaskbarPaletteId::Count))
+        m_data.color_palette = static_cast<TaskbarPaletteId>(selection);
 }
 
 

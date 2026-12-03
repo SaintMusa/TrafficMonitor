@@ -204,48 +204,6 @@ void CTaskBarDlg::ShowInfo(CDC* pDC)
 #endif
 }
 
-//占用率警告色。根据正常数值文本的亮度判断任务栏是深色还是浅色，使警告色在背景上保持可读
-struct UsageAlertColors
-{
-    COLORREF text;
-    COLORREF bar;
-
-    static UsageAlertColors Get(COLORREF normal_text_color, int alert_level)
-    {
-        int average = (GetRValue(normal_text_color) + GetGValue(normal_text_color) + GetBValue(normal_text_color)) / 3;
-        bool dark_taskbar = (average >= 128);   //文本为浅色说明背景为深色
-        bool critical = (alert_level >= 2);
-        if (dark_taskbar)
-        {
-            return critical ? UsageAlertColors{ RGB(255, 59, 48), RGB(130, 20, 20) }
-                            : UsageAlertColors{ RGB(255, 149, 0), RGB(120, 65, 0) };
-        }
-        return critical ? UsageAlertColors{ RGB(215, 0, 21), RGB(250, 180, 175) }
-                        : UsageAlertColors{ RGB(201, 92, 0), RGB(250, 205, 150) };
-    }
-};
-
-//盲文历史图的基础颜色，与UsageAlertColors使用相同的深色/浅色判断方式
-struct BrailleGraphColors
-{
-    COLORREF green;         //bottom dot row (0-25%)
-    COLORREF yellow_green;  //second row (25-50%)
-    COLORREF yellow;        //third row (50-75%); the top row uses the warning orange / critical red
-    COLORREF backdrop;      //faint dots showing the empty part of the graph. GDI text has no real opacity, so this is a colour
-                            //only slightly lighter than a dark taskbar, which reads like ~15% grey over it
-    COLORREF blue;
-    COLORREF purple;
-
-    static BrailleGraphColors Get(COLORREF normal_text_color)
-    {
-        int average = (GetRValue(normal_text_color) + GetGValue(normal_text_color) + GetBValue(normal_text_color)) / 3;
-        bool dark_taskbar = (average >= 128);
-        if (dark_taskbar)
-            return BrailleGraphColors{ RGB(64, 240, 110), RGB(170, 240, 60), RGB(255, 215, 0), RGB(42, 51, 62), RGB(40, 160, 255), RGB(200, 90, 255) };
-        return BrailleGraphColors{ RGB(0, 150, 40), RGB(110, 160, 0), RGB(190, 150, 0), RGB(205, 205, 205), RGB(0, 105, 220), RGB(140, 40, 200) };
-    }
-};
-
 //Braille dot bits of each dot row, bottom row first, for the left and right column of a character
 static const unsigned BRAILLE_ROW_LEFT_BITS[4]{ 0x40, 0x04, 0x02, 0x01 };
 static const unsigned BRAILLE_ROW_RIGHT_BITS[4]{ 0x80, 0x20, 0x10, 0x08 };
@@ -367,21 +325,21 @@ void CTaskBarDlg::DrawBrailleGraph(IDrawCommon& drawer, DisplayItem type, const 
     //in its own colour. One draw call can't give a character two colours, but text is drawn with a transparent
     //background, so passes at the same position stack. Characters without a dot in a pass are blank braille (U+2800),
     //which keeps every character at its position because the font is monospace.
-    BrailleGraphColors base_colors = BrailleGraphColors::Get(normal_text_color);
-    COLORREF row_colors[4]{ base_colors.green, base_colors.yellow_green, base_colors.yellow, UsageAlertColors::Get(normal_text_color, 1).text };
+    const TaskbarPaletteColors& palette = TaskbarPalette::Get(theApp.m_taskbar_data.color_palette, normal_text_color);
+    COLORREF row_colors[4]{ palette.graph_low, palette.graph_mid, palette.graph_high, palette.warning };
     if (!percent_item)
     {
-        COLORREF network_color = (type == TDI_UP) ? base_colors.purple : base_colors.blue;
+        COLORREF network_color = (type == TDI_UP) ? palette.net_up : palette.net_down;
         for (COLORREF& color : row_colors)
             color = network_color;
     }
-    const COLORREF critical_color = UsageAlertColors::Get(normal_text_color, 2).text;
+    const COLORREF critical_color = palette.critical;
     const unsigned __int64 critical_threshold = static_cast<unsigned __int64>(theApp.m_taskbar_data.usage_critical_threshold);
 
     if (m_backdrop_font.m_hObject)
     {
         drawer.SetFont(&m_backdrop_font);
-        drawer.DrawWindowText(rect_value, std::wstring(length, L'\x28FF').c_str(), base_colors.backdrop, IDrawCommon::Alignment::LEFT);
+        drawer.DrawWindowText(rect_value, std::wstring(length, L'\x28FF').c_str(), palette.backdrop, IDrawCommon::Alignment::LEFT);
         drawer.SetFont(&m_font);
     }
     for (int row = 0; row < 4; row++)
@@ -467,15 +425,25 @@ void CTaskBarDlg::DrawDisplayItem(IDrawCommon& drawer, DisplayItem type, CRect r
         text_color = theApp.m_taskbar_data.text_colors.begin()->second.label;
     }
 
+    //A named palette replaces the configured text colours here at draw time; the settings themselves stay untouched
+    //so that switching back to Custom restores the user's colours.
+    const TaskbarPaletteId palette_id = theApp.m_taskbar_data.color_palette;
+    const TaskbarPaletteColors& palette = TaskbarPalette::Get(palette_id, text_color);
+    if (palette_id != TaskbarPaletteId::Custom)
+    {
+        label_color = palette.label;
+        text_color = palette.value;
+    }
+
     //占用率较高时改变数值文本和状态条的颜色（标签颜色不变）
-    const COLORREF normal_text_color{ text_color };     //盲文历史图用它判断深色/浅色任务栏
+    const COLORREF normal_text_color{ text_color };     //Custom palette: the braille graph uses it to tell a dark from a light taskbar
     COLORREF bar_color{ CLR_INVALID };
     int alert_level = GetUsageAlertLevel(type);
     if (alert_level > 0)
     {
-        UsageAlertColors colors = UsageAlertColors::Get(text_color, alert_level);
-        text_color = colors.text;
-        bar_color = colors.bar;
+        const bool critical = (alert_level >= 2);
+        text_color = critical ? palette.critical : palette.warning;
+        bar_color = critical ? palette.critical_bar : palette.warning_bar;
     }
 
     //设置标签和数值的矩形区域
@@ -631,6 +599,12 @@ void CTaskBarDlg::DrawPluginItem(IDrawCommon& drawer, IPluginItem* item, CRect r
         label_text_color = theApp.m_taskbar_data.text_colors.begin()->second.label;
         value_text_color = theApp.m_taskbar_data.text_colors.begin()->second.label;
     }
+    if (theApp.m_taskbar_data.color_palette != TaskbarPaletteId::Custom)
+    {
+        const TaskbarPaletteColors& palette = TaskbarPalette::Get(theApp.m_taskbar_data.color_palette, value_text_color);
+        label_text_color = palette.label;
+        value_text_color = palette.value;
+    }
 
     if (plugin != nullptr && plugin->GetAPIVersion() >= 2)
     {
@@ -722,6 +696,15 @@ void CTaskBarDlg::DisableRenderFeatureIfNecessary(CSupportedRenderEnums& ref_sup
     }
 }
 
+//Colour of the status bar and plot graph when no alert colour applies. Custom keeps the user's own setting.
+static COLORREF GetDefaultBarColor()
+{
+    const TaskbarPaletteId palette_id = theApp.m_taskbar_data.color_palette;
+    if (palette_id == TaskbarPaletteId::Custom)
+        return theApp.m_taskbar_data.GetUsageGraphColor();
+    return TaskbarPalette::Get(palette_id, 0).bar;
+}
+
 void CTaskBarDlg::TryDrawStatusBar(IDrawCommon& drawer, const CRect& rect_bar, int usage_percent, COLORREF bar_color)
 {
     //限制范围
@@ -729,7 +712,7 @@ void CTaskBarDlg::TryDrawStatusBar(IDrawCommon& drawer, const CRect& rect_bar, i
         usage_percent = 100;
     if (usage_percent < 0)
         usage_percent = 0;
-    COLORREF graph_color = (bar_color != CLR_INVALID) ? bar_color : theApp.m_taskbar_data.GetUsageGraphColor();
+    COLORREF graph_color = (bar_color != CLR_INVALID) ? bar_color : GetDefaultBarColor();
     CSize fill_size = CSize(rect_bar.Width() * usage_percent / 100, rect_bar.Height());
     CRect rect_fill(rect_bar.TopLeft(), fill_size);
     if (theApp.m_taskbar_data.show_graph_dashed_box)
@@ -1865,7 +1848,7 @@ bool CTaskBarDlg::CheckClickedItem(CPoint point)
 void CTaskBarDlg::TryDrawGraph(IDrawCommon& drawer, const CRect& value_rect, CommonDisplayItem item_type)
 {
     std::list<int>& list = m_map_history_data[item_type];
-    COLORREF graph_color = theApp.m_taskbar_data.GetUsageGraphColor();
+    COLORREF graph_color = GetDefaultBarColor();
     if (theApp.m_taskbar_data.show_graph_dashed_box)
         drawer.DrawRectOutLine(value_rect, graph_color, 1, true);
     int i{ -1 };

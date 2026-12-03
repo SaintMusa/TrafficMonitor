@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "TabDlg.h"
 #include "SpinEdit.h"
+#include "ComboBox2.h"
 
 // CAppearanceSettingsDlg: the "Appearance" tab of the options dialog.
 // Home for look-and-feel settings of the taskbar window that are not part of the Taskbar tab.
@@ -28,6 +29,7 @@ protected:
     CSpinEdit m_warning_edit;
     CSpinEdit m_critical_edit;
     CSpinEdit m_braille_length_edit;
+    CComboBox2 m_palette_combo;
 
     // True while the controls are filled from m_data, so the EN_CHANGE notifications this causes are ignored.
     bool m_updating_controls{ true };
@@ -54,4 +56,5 @@ public:
     afx_msg void OnEnChangeBrailleGraphLengthEdit();
     afx_msg void OnBnClickedBrailleGraphNetworkCheck();
     afx_msg void OnBnClickedGroupRelatedItemsCheck();
+    afx_msg void OnCbnSelchangeColorPaletteCombo();
 };
