@@ -812,6 +812,7 @@
     <ClInclude Include="CommonData.h" />
     <ClInclude Include="CSkinPreviewView.h" />
     <ClInclude Include="DrawCommon.h" />
+    <ClInclude Include="AppearanceSettingsDlg.h" />
     <ClInclude Include="GeneralSettingsDlg.h" />
     <ClInclude Include="HistoryTrafficDlg.h" />
     <ClInclude Include="IconSelectDlg.h" />
@@ -914,6 +915,7 @@
     <ClCompile Include="Common.cpp" />
     <ClCompile Include="CSkinPreviewView.cpp" />
     <ClCompile Include="DrawCommon.cpp" />
+    <ClCompile Include="AppearanceSettingsDlg.cpp" />
     <ClCompile Include="GeneralSettingsDlg.cpp" />
     <ClCompile Include="HistoryTrafficDlg.cpp" />
     <ClCompile Include="IconSelectDlg.cpp" />

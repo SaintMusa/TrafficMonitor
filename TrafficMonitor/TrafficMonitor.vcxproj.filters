@@ -292,6 +292,9 @@
     <ClInclude Include="OptionsDlg.h">
       <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
     </ClInclude>
+    <ClInclude Include="AppearanceSettingsDlg.h">
+      <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
+    </ClInclude>
     <ClInclude Include="GeneralSettingsDlg.h">
       <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
     </ClInclude>
@@ -587,6 +590,9 @@
     </ClCompile>
     <ClCompile Include="stdafx.cpp">
       <Filter>源文件和头文件\stdafx</Filter>
+    </ClCompile>
+    <ClCompile Include="AppearanceSettingsDlg.cpp">
+      <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>
     </ClCompile>
     <ClCompile Include="GeneralSettingsDlg.cpp">
       <Filter>源文件和头文件\对话框类\选项设置对话框</Filter>

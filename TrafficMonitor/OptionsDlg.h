@@ -2,6 +2,7 @@
 #include "MainWndSettingsDlg.h"
 #include "TaskBarSettingsDlg.h"
 #include "GeneralSettingsDlg.h"
+#include "AppearanceSettingsDlg.h"
 #include "afxcmn.h"
 #include "CTabCtrlEx.h"
 #include "BaseDialog.h"
@@ -26,6 +27,8 @@ public:
     CMainWndSettingsDlg m_tab1_dlg{ this };
     CTaskBarSettingsDlg m_tab2_dlg{ this };
     CGeneralSettingsDlg m_tab3_dlg{ this };
+    //Shares the taskbar settings data of m_tab2_dlg, so it must be declared after it
+    CAppearanceSettingsDlg m_tab4_dlg{ m_tab2_dlg.m_data, this };
 
 protected:
     CTabCtrlEx m_tab;
